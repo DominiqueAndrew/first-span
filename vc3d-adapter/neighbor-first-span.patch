@@ -1,0 +1,1230 @@
+diff --git a/volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp b/volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp
+index 6edfe6a5c7f5ccb85dff4483632933cfdb2de2f4..62ec38a72407e0d850b871a5b00a6b0e01176b3d 100644
+--- a/volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp
++++ b/volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp
+@@ -1034,16 +1034,10 @@ void SegmentationCommandHandler::onNeighborCopyRequested(const QString& segmentI
+         }
+     }
+ 
+-    QJsonObject params;
++    QJsonObject params = dlg.firstPassParams();
+     params["normal_grid_path"] = normalGridPath;
+     params["neighbor_dir"] = copyOut ? QStringLiteral("out") : QStringLiteral("in");
+-    params["neighbor_max_distance"] = dlg.neighborMaxDistance();
+     params["mode"] = QStringLiteral("gen_neighbor");
+-    params["neighbor_min_clearance"] = dlg.neighborMinClearance();
+-    params["neighbor_fill"] = dlg.neighborFill();
+-    params["neighbor_interp_window"] = dlg.neighborInterpWindow();
+-    params["generations"] = dlg.generations();
+-    params["neighbor_spike_window"] = dlg.neighborSpikeWindow();
+     params["refine"] = refine;
+ 
+     auto paramsFile = std::make_unique<QTemporaryFile>(QDir::temp().filePath("neighbor_copy_XXXXXX.json"));
+diff --git a/volume-cartographer/apps/VC3D/ToolDialogs.cpp b/volume-cartographer/apps/VC3D/ToolDialogs.cpp
+index 600079f71cb662bc961a9cefb08a33632aa9ee3c..d1cf417efad1c254f5f867f1556c096ce786d714 100644
+--- a/volume-cartographer/apps/VC3D/ToolDialogs.cpp
++++ b/volume-cartographer/apps/VC3D/ToolDialogs.cpp
+@@ -13,6 +13,8 @@
+ #include <QFileDialog>
+ #include <QLabel>
+ #include <QGroupBox>
++#include <QScreen>
++#include <QScrollArea>
+ #include <QFontMetrics>
+ #include <QSizePolicy>
+ #include <QList>
+@@ -953,11 +955,34 @@ NeighborCopyDialog::NeighborCopyDialog(QWidget* parent,
+     edtOutput_->setToolTip(tr("Tag for the copied surfaces."));
+     form->addRow(tr("Output tag:"), edtOutput_);
+ 
++    chkFirstSpan_ = new QCheckBox(tr("First-span tracing (experimental)"), this);
++    chkFirstSpan_->setObjectName(QStringLiteral("neighborFirstSpan"));
++    chkFirstSpan_->setToolTip(tr(
++        "Use nearby rays to check the first layer after leaving the source in a binary mask. "
++        "Local refinement favors that estimate. Holes and jumps may remain."));
++    main->addWidget(chkFirstSpan_);
++
++    // Keep the target and actions in view while the advanced controls are open.
++    auto scroll = new QScrollArea(this);
++    scroll->setObjectName(QStringLiteral("neighborCopyOptions"));
++    scroll->setFrameShape(QFrame::NoFrame);
++    scroll->setWidgetResizable(true);
++    auto options = new QWidget(scroll);
++    auto optionLayout = new QVBoxLayout(options);
++    optionLayout->setContentsMargins(0, 0, 0, 0);
++    scroll->setWidget(options);
++    main->addWidget(scroll, 1);
++
+     // First pass parameters (collapsible, collapsed by default)
+-    auto pass1Group = new QGroupBox(tr("First pass parameters (advanced)"), this);
++    auto pass1Group = new QGroupBox(tr("First pass parameters (advanced)"), options);
++    pass1Group->setObjectName(QStringLiteral("neighborFirstPass"));
+     pass1Group->setCheckable(true);
+     pass1Group->setChecked(false);
+-    auto pass1Form = new QFormLayout(pass1Group);
++    auto pass1Layout = new QVBoxLayout(pass1Group);
++    auto pass1Fields = new QWidget(pass1Group);
++    pass1Layout->addWidget(pass1Fields);
++    auto pass1Form = new QFormLayout(pass1Fields);
++    pass1Form->setContentsMargins(0, 0, 0, 0);
+     pass1Form->setSpacing(6);
+ 
+     spMaxDistance_ = new QSpinBox(this);
+@@ -990,26 +1015,20 @@ NeighborCopyDialog::NeighborCopyDialog(QWidget* parent,
+     pass1Form->addRow(tr("Generations:"), spGenerations_);
+ 
+     spSpikeWindow_ = new QSpinBox(this);
++    spSpikeWindow_->setObjectName(QStringLiteral("neighborSpikeWindow"));
+     spSpikeWindow_->setRange(1, 20);
+     spSpikeWindow_->setValue(2);
+-    spSpikeWindow_->setToolTip(tr("Window size for spike detection/removal."));
++    spSpikeWindow_->setToolTip(tr("Window size for spike removal when first-span tracing is off."));
++    connect(chkFirstSpan_, &QCheckBox::toggled, spSpikeWindow_, &QSpinBox::setDisabled);
+     pass1Form->addRow(tr("Spike window:"), spSpikeWindow_);
+ 
+-    // Hide contents when collapsed
+-    auto setPass1Visible = [this](bool visible) {
+-        spMaxDistance_->setVisible(visible);
+-        spMinClearance_->setVisible(visible);
+-        chkNeighborFill_->setVisible(visible);
+-        spInterpWindow_->setVisible(visible);
+-        spGenerations_->setVisible(visible);
+-        spSpikeWindow_->setVisible(visible);
+-    };
+-    connect(pass1Group, &QGroupBox::toggled, setPass1Visible);
+-    setPass1Visible(false);  // Initially collapsed
++    // Collapse labels and fields together. Collapsing never resets an edited value.
++    connect(pass1Group, &QGroupBox::toggled, pass1Fields, &QWidget::setVisible);
++    pass1Fields->hide();
+ 
+-    main->addWidget(pass1Group);
++    optionLayout->addWidget(pass1Group);
+ 
+-    auto pass2Group = new QGroupBox(tr("Second pass resume optimization"), this);
++    auto pass2Group = new QGroupBox(tr("Second pass resume optimization"), options);
+     auto pass2Form = new QFormLayout(pass2Group);
+     pass2Form->setSpacing(6);
+ 
+@@ -1049,9 +1068,9 @@ NeighborCopyDialog::NeighborCopyDialog(QWidget* parent,
+     chkResumeDenseQr_->setToolTip(tr("Switch resume-local solves in pass 2 to the dense QR linear solver."));
+     pass2Form->addRow(tr("Dense QR:"), chkResumeDenseQr_);
+ 
+-    main->addWidget(pass2Group);
++    optionLayout->addWidget(pass2Group);
+ 
+-    pass2TracerParams_ = new JsonProfileEditor(tr("Second pass tracer params"), this);
++    pass2TracerParams_ = new JsonProfileEditor(tr("Second pass tracer params"), options);
+     pass2TracerParams_->setDescription(
+         tr("Additional JSON fields merge into the tracer params used for pass 2. Leave empty for defaults."));
+     pass2TracerParams_->setPlaceholderText(QStringLiteral("{\n    \"example_param\": 1\n}"));
+@@ -1068,14 +1087,15 @@ NeighborCopyDialog::NeighborCopyDialog(QWidget* parent,
+ 
+     pass2TracerParams_->setCustomText(savedText);
+     pass2TracerParams_->setProfiles(profiles, savedProfile);
+-    main->addWidget(pass2TracerParams_);
++    optionLayout->addWidget(pass2TracerParams_, 1);
+ 
+     auto buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+     connect(buttons, &QDialogButtonBox::accepted, this, &NeighborCopyDialog::accept);
+     connect(buttons, &QDialogButtonBox::rejected, this, &NeighborCopyDialog::reject);
+     main->addWidget(buttons);
+ 
+-    ensureDialogWidthForEdits(this, {edtSurface_, edtOutput_}, 260);
++    const auto available = screen()->availableGeometry().size();
++    resize(QSize(920, 680).boundedTo(available * 0.9));
+ }
+ 
+ void NeighborCopyDialog::accept()
+@@ -1179,6 +1199,21 @@ bool NeighborCopyDialog::resumeLocalDenseQr() const
+     return chkResumeDenseQr_ ? chkResumeDenseQr_->isChecked() : false;
+ }
+ 
++QJsonObject NeighborCopyDialog::firstPassParams() const
++{
++    QJsonObject params;
++    params["neighbor_max_distance"] = neighborMaxDistance();
++    params["neighbor_min_clearance"] = neighborMinClearance();
++    params["neighbor_fill"] = neighborFill();
++    params["neighbor_interp_window"] = neighborInterpWindow();
++    params["generations"] = generations();
++    params["neighbor_spike_window"] = neighborSpikeWindow();
++    if (chkFirstSpan_->isChecked()) {
++        params["neighbor_first_span"] = true;
++    }
++    return params;
++}
++
+ int NeighborCopyDialog::neighborMaxDistance() const
+ {
+     return spMaxDistance_ ? spMaxDistance_->value() : 50;
+diff --git a/volume-cartographer/apps/VC3D/ToolDialogs.hpp b/volume-cartographer/apps/VC3D/ToolDialogs.hpp
+index 9e7179cb5d8c405b500e2575e61a9f0efd1dbe4a..5b92a157b09e934892bddd6b9930181c3aa25457 100644
+--- a/volume-cartographer/apps/VC3D/ToolDialogs.hpp
++++ b/volume-cartographer/apps/VC3D/ToolDialogs.hpp
+@@ -280,6 +280,7 @@ public:
+     std::optional<QJsonObject> pass2TracerParamsJson(QString* error) const;
+ 
+     // First pass parameters
++    QJsonObject firstPassParams() const;
+     int neighborMaxDistance() const;
+     int neighborMinClearance() const;
+     bool neighborFill() const;
+@@ -304,6 +305,7 @@ private:
+     // First pass parameter widgets
+     QSpinBox* spMaxDistance_{nullptr};
+     QSpinBox* spMinClearance_{nullptr};
++    QCheckBox* chkFirstSpan_{nullptr};
+     QCheckBox* chkNeighborFill_{nullptr};
+     QSpinBox* spInterpWindow_{nullptr};
+     QSpinBox* spGenerations_{nullptr};
+diff --git a/volume-cartographer/apps/VC3D/test/CMakeLists.txt b/volume-cartographer/apps/VC3D/test/CMakeLists.txt
+index ce6abf86184c750aeb37992184d88136e6cb9db4..d058973168e7c906718f7142880222fef50302b7 100644
+--- a/volume-cartographer/apps/VC3D/test/CMakeLists.txt
++++ b/volume-cartographer/apps/VC3D/test/CMakeLists.txt
+@@ -979,6 +979,19 @@ set_tests_properties(grow_patch_seed_dialog PROPERTIES ENVIRONMENT "QT_QPA_PLATF
+ vc_register_test_target(test_grow_patch_seed_dialog)
+ vc_register_ctest(grow_patch_seed_dialog test_grow_patch_seed_dialog)
+ 
++add_executable(test_neighbor_copy_dialog
++    test_neighbor_copy_dialog.cpp
++    ../ToolDialogs.cpp
++    ../elements/VolumeSelector.cpp
++    ../elements/JsonProfileEditor.cpp)
++set_target_properties(test_neighbor_copy_dialog PROPERTIES AUTOMOC ON AUTOUIC OFF AUTORCC OFF)
++target_include_directories(test_neighbor_copy_dialog PRIVATE ${PROJECT_SOURCE_DIR}/apps/VC3D)
++target_link_libraries(test_neighbor_copy_dialog PRIVATE vc_core Qt6::Widgets Qt6::Test)
++add_test(NAME neighbor_copy_dialog COMMAND test_neighbor_copy_dialog)
++set_tests_properties(neighbor_copy_dialog PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
++vc_register_test_target(test_neighbor_copy_dialog)
++vc_register_ctest(neighbor_copy_dialog test_neighbor_copy_dialog)
++
+ add_executable(test_service_endpoint test_service_endpoint.cpp)
+ set_target_properties(test_service_endpoint PROPERTIES AUTOMOC ON AUTOUIC OFF AUTORCC OFF)
+ target_include_directories(test_service_endpoint PRIVATE ${PROJECT_SOURCE_DIR}/apps/VC3D)
+diff --git a/volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp b/volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp
+index 08e39fb6611269197f729f663db34cb9a60e43d0..b455856aedd7e65590e5fba29f74d8555293ec44 100644
+--- a/volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp
++++ b/volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp
+@@ -2,6 +2,7 @@
+ #include <random>
+ 
+ #include "TargetContext.hpp"
++#include "NeighborFirstSpan.hpp"
+ #include "vc/core/util/CudaSampling.hpp"
+ #include "vc/core/util/Surface.hpp"
+ #include "vc/core/util/QuadSurface.hpp"
+@@ -730,11 +731,40 @@ static int run_main(int argc, char *argv[])
+             return EXIT_FAILURE;
+         }
+ 
++        if (params.contains("neighbor_first_span") && !params["neighbor_first_span"].is_boolean()) {
++            std::cerr << "ERROR: neighbor_first_span must be true or false" << std::endl;
++            return EXIT_FAILURE;
++        }
++        const bool first_span = params.value("neighbor_first_span", false);
++        const cv::Vec3f invalid_marker(-1.f, -1.f, -1.f);
++        const auto valid = [](const cv::Vec3f& p) { return vc::geometry::validSurfacePoint(p); };
++        const auto no_neighbor = [] {
++            std::cerr << "ERROR: No valid neighboring surface found. Nothing was saved." << std::endl;
++            return EXIT_FAILURE;
++        };
++        const auto input_points = src_surface->rawPoints();
++        const auto input_scale = src_surface->scale();
++        if (first_span && (input_points.rows < 2 || input_points.cols < 2)) return no_neighbor();
++        const int subdivisions = first_span ? vc::first_span::subdivisions(input_points.size(), input_scale) : 1;
++        if (subdivisions > 1) {
++            // Measure between sparse vertices. Keep the original grid for fitting and output.
++            const auto surface = src_surface->pointSurface();
++            vc::first_span::Points samples((input_points.rows - 1) * subdivisions + 1,
++                                           (input_points.cols - 1) * subdivisions + 1, invalid_marker);
++            for (int r = 0; r < samples.rows; ++r) {
++                for (int c = 0; c < samples.cols; ++c) {
++                    const float xy[]{float(c) / subdivisions, float(r) / subdivisions};
++                    cv::Vec3f p;
++                    surface->pointsAt(xy, 1, p.val, nullptr);
++                    if (valid(p)) samples(r, c) = p;
++                }
++            }
++            src_surface = std::make_unique<QuadSurface>(samples, input_scale * float(subdivisions));
++        }
+         const cv::Mat_<cv::Vec3f> src_points = src_surface->rawPoints();
+         const int rows = src_points.rows;
+         const int cols = src_points.cols;
+ 
+-        const cv::Vec3f invalid_marker(-1.f, -1.f, -1.f);
+         cv::Mat_<cv::Vec3f> dst_points(src_points.size());
+         dst_points.setTo(invalid_marker);
+         cv::Mat_<cv::Vec3f> new_points(src_points.size());
+@@ -762,6 +792,13 @@ static int run_main(int argc, char *argv[])
+         const int neighbor_min_clearance_steps =
+             std::max(0, params.value("neighbor_min_clearance_steps", 0));
+ 
++        if (first_span && (neighbor_max_distance / neighbor_step >= std::numeric_limits<int>::max() ||
++                           neighbor_min_clearance / neighbor_step >= std::numeric_limits<int>::max() ||
++                           neighbor_threshold <= 0 || (neighbor_dir != "in" && neighbor_dir != "out"))) {
++            std::cerr << "ERROR: invalid first-span search parameters" << std::endl;
++            return EXIT_FAILURE;
++        }
++
+         const int required_clearance_steps = std::max(
+             neighbor_min_clearance_steps,
+             (neighbor_min_clearance > 0.0)
+@@ -829,6 +866,15 @@ static int run_main(int argc, char *argv[])
+             return ray_dir_valid(rr, cc) != 0;
+         };
+ 
++        const vc::first_span::RaySearch search{
++            neighbor_step, neighbor_max_distance, neighbor_threshold, neighbor_exit_threshold,
++            neighbor_exit_count, required_clearance_steps, volume_shape_zyx};
++        vc::first_span::Spans spans;
++        if (first_span) {
++            spans = vc::first_span::Spans(rows, cols, cv::Vec2f{});
++            vc::first_span::stabilizeNormals(ray_dirs, ray_dir_valid);
++        }
++
+         // Cast a ray per valid vertex
+         const int max_steps = (neighbor_max_distance > 0.0)
+                                 ? static_cast<int>(std::ceil(neighbor_max_distance / neighbor_step))
+@@ -853,6 +899,15 @@ static int run_main(int argc, char *argv[])
+                         continue; // leave invalid
+                     }
+ 
++                    if (first_span) {
++                        const auto span = search.trace(start, n, [&](const cv::Vec3d& p) {
++                            return volume_value(tracing_volume, p);
++                        });
++                        spans(r, c) = span;
++                        if (span[0] > 0) hit_dist(r, c) = vc::first_span::midpoint(span);
++                        continue;
++                    }
++
+                     // March along the ray until threshold is hit or max distance reached
+                     bool clearance_met = (required_clearance_steps == 0);
+                     bool left_surface = false;
+@@ -982,7 +1037,9 @@ static int run_main(int argc, char *argv[])
+         // iteratively shorten ray distances that would invert local quad orientation.
+         // This keeps rays from crossing before mesh reconstruction.
+         int fold_corrections = 0;
+-        const int max_fold_iters = std::max(1, neighbor_spike_window * 4);
++        // First-span tracing uses the unshortened intervals as observations.
++        // Both paths still check the orientation of reconstructed quads below.
++        const int max_fold_iters = first_span ? 0 : std::max(1, neighbor_spike_window * 4);
+         for (int iter = 0; iter < max_fold_iters; ++iter) {
+             bool changed = false;
+             cv::Mat_<float> next_dist = hit_dist.clone();
+@@ -1080,7 +1137,12 @@ static int run_main(int argc, char *argv[])
+             }
+         }
+ 
+-        // Reconstruct points along each vertex normal using the smoothed distances.
++        if (first_span) {
++            vc::first_span::relax(src_points, ray_dir_valid, spans, ray_dirs, smooth_dist,
++                                  static_cast<float>(neighbor_max_distance), neighbor_fill);
++        }
++
++        // Reconstruct points along the updated directions.
+         auto compute_candidate = [&](int rr, int cc, cv::Vec3f& out) -> bool {
+             if (!src_valid(rr, cc)) {
+                 return false;
+@@ -1097,6 +1159,7 @@ static int run_main(int argc, char *argv[])
+ 
+             const cv::Vec3f start = src_points(rr, cc);
+             out = start + n * t;
++            if (first_span) return search.contains(out);
+             return std::isfinite(out[0]) && std::isfinite(out[1]) && std::isfinite(out[2]);
+         };
+ 
+@@ -1192,6 +1255,7 @@ static int run_main(int argc, char *argv[])
+ 
+         cv::Vec2d src_extent = calc_extent(src_points);
+         cv::Vec2d dst_extent = calc_extent(new_points);
++        if (first_span && dst_extent[0] < 0) return no_neighbor();
+ 
+         // Use geometric mean of X and Y scale changes
+         double x_scale = (src_extent[0] > 0.1) ? (dst_extent[0] / src_extent[0]) : 1.0;
+@@ -1403,17 +1467,31 @@ static int run_main(int argc, char *argv[])
+                     }
+                 }
+                 if (count > 0) {
+-                    dst_points(r, c) = acc * (1.0f / static_cast<float>(count));
++                    const auto estimate = acc * (1.0f / static_cast<float>(count));
++                    if (first_span && (!search.contains(estimate) ||
++                        cv::norm(estimate - src_points(r, c)) > neighbor_max_distance)) continue;
++                    dst_points(r, c) = estimate;
+                 }
+             }
+         }
+ 
++        if (subdivisions > 1) {
++            dst_points = vc::first_span::fitGrid(input_points, src_points, dst_points, spans,
++                                                 subdivisions, search, valid);
++        }
++        if (first_span) {
++            measured_scale_factor = vc::first_span::areaScale(input_points, dst_points, valid);
++            if (!(measured_scale_factor > 0.) || !std::isfinite(measured_scale_factor)) return no_neighbor();
++        }
+         // Apply measured scale factor (clamped to reasonable range)
+         const bool neighbor_auto_scale = params.value("neighbor_auto_scale", true);
+         double scale_factor = 1.0;
+-        if (neighbor_auto_scale && src_extent[0] > 0.1 && src_extent[1] > 0.1) {
++        if (neighbor_auto_scale && (first_span || (src_extent[0] > 0.1 && src_extent[1] > 0.1))) {
+             scale_factor = std::clamp(measured_scale_factor, 0.5, 2.0);
+         }
++        if (first_span && (std::abs(scale_factor - 1.) <= 0.01 ||
++            (std::round(dst_points.cols * scale_factor) == dst_points.cols &&
++             std::round(dst_points.rows * scale_factor) == dst_points.rows))) scale_factor = 1.;
+ 
+         // Debug: Calculate bounding box of dst_points before any resize
+         auto calc_bbox = [&](const cv::Mat_<cv::Vec3f>& pts) -> std::pair<cv::Vec3f, cv::Vec3f> {
+@@ -1439,16 +1517,17 @@ static int run_main(int argc, char *argv[])
+         std::cout << "  Source extent: [" << src_extent[0] << ", " << src_extent[1] << "]" << std::endl;
+         std::cout << "  Dst extent: [" << dst_extent[0] << ", " << dst_extent[1] << "]" << std::endl;
+         std::cout << "  x_scale: " << x_scale << ", y_scale: " << y_scale << std::endl;
+-        std::cout << "  measured_scale_factor: " << measured_scale_factor << " (from extent ratio)" << std::endl;
++        std::cout << "  measured_scale_factor: " << measured_scale_factor
++                  << (first_span ? " (from shared 3D area)" : " (from extent ratio)") << std::endl;
+         std::cout << "  scale_factor (after clamp): " << scale_factor << std::endl;
+ 
+         // Resize grid if scale factor is significantly different from 1.0
+         cv::Mat_<cv::Vec3f> final_points = dst_points;
+         if (std::abs(scale_factor - 1.0) > 0.01) {
+-            int new_cols = static_cast<int>(std::round(cols * scale_factor));
+-            int new_rows = static_cast<int>(std::round(rows * scale_factor));
++            const int new_cols = std::max(first_span ? 2 : 1, int(std::round(dst_points.cols * scale_factor)));
++            const int new_rows = std::max(first_span ? 2 : 1, int(std::round(dst_points.rows * scale_factor)));
+ 
+-            std::cout << "  Resizing grid from " << cols << "x" << rows
++            std::cout << "  Resizing grid from " << dst_points.cols << "x" << dst_points.rows
+                       << " to " << new_cols << "x" << new_rows << std::endl;
+ 
+             // Resize with the reader's masked interpolation and half-pixel coordinates.
+@@ -1466,7 +1545,13 @@ static int run_main(int argc, char *argv[])
+                     float orig_r = (static_cast<float>(new_r) + 0.5f) / static_cast<float>(scale_factor) - 0.5f;
+                     float orig_c = (static_cast<float>(new_c) + 0.5f) / static_cast<float>(scale_factor) - 0.5f;
+ 
+-                    const float xy[]{std::clamp(orig_c, 0.f, float(cols-1)), std::clamp(orig_r, 0.f, float(rows-1))};
++                    if (first_span) {
++                        // Preserve both ends of the fitted surface even after rounding the grid size.
++                        orig_r = float(new_r) * (dst_points.rows - 1) / (new_rows - 1);
++                        orig_c = float(new_c) * (dst_points.cols - 1) / (new_cols - 1);
++                    }
++                    const float xy[]{std::clamp(orig_c, 0.f, float(dst_points.cols-1)),
++                                     std::clamp(orig_r, 0.f, float(dst_points.rows-1))};
+                     cv::Vec3f point;
+                     surface->pointsAt(xy, 1, point.val, nullptr);
+                     if (std::isfinite(point[0])) resized_points(new_r, new_c) = point;
+@@ -1474,6 +1559,7 @@ static int run_main(int argc, char *argv[])
+             }
+ 
+             final_points = resized_points;
++            if (first_span && !vc::first_span::areaScale(final_points, final_points, valid)) return no_neighbor();
+ 
+             // Debug: Show bbox after resize
+             auto [final_min, final_max] = calc_bbox(final_points);
+@@ -1484,7 +1570,7 @@ static int run_main(int argc, char *argv[])
+         std::cout << "  Output grid: " << final_points.cols << "x" << final_points.rows << std::endl;
+ 
+         // Prepare output surface and save
+-        std::unique_ptr<QuadSurface> out_surf(new QuadSurface(final_points, src_surface->scale()));
++        std::unique_ptr<QuadSurface> out_surf(new QuadSurface(final_points, input_scale));
+         // Prepare naming
+         std::string neighbor_prefix = std::string("neighbor_") + (cast_out ? "out_" : "in_");
+         std::string uuid_local = neighbor_prefix + time_str();
+@@ -1497,6 +1583,41 @@ static int run_main(int argc, char *argv[])
+         neighbor_meta["vc_gsfs_mode"] = mode;
+         neighbor_meta["vc_gsfs_version"] = "dev";
+         add_target_context(neighbor_meta, vol_path);
++        if (first_span) {
++            // Count before automatic resizing, padding or optional refinement.
++            std::size_t cells = 0, observed = 0, filled = 0, empty = 0;
++            std::size_t rays = 0, detected = 0;
++            for (int r = 0; r < rows; ++r) {
++                for (int c = 0; c < cols; ++c) {
++                    if (ray_dir_valid(r, c)) ++rays;
++                    if (spans(r, c)[0] > 0) ++detected;
++                }
++            }
++            for (int r = 0; r < input_points.rows; ++r) {
++                for (int c = 0; c < input_points.cols; ++c) {
++                    if (!valid(input_points(r, c))) continue;
++                    ++cells;
++                    const int y = r * subdivisions, x = c * subdivisions;
++                    const bool measured = spans(y, x)[0] > 0;
++                    if (measured) ++observed;
++                    if (!valid(dst_points(r, c))) ++empty;
++                    else if (!measured || !valid(new_points(y, x))) ++filled;
++                }
++            }
++            neighbor_meta["vc_neighbor_projection"] = {
++                {"method", "first_span_v2"}, {"direction", neighbor_dir}, {"source_vertices", cells},
++                {"subdivisions", subdivisions}, {"rays", rays}, {"ray_spans", detected},
++                {"applied_scale", scale_factor},
++                {"observed_spans", observed}, {"filled_vertices", filled}, {"empty_vertices", empty},
++                {"step", neighbor_step}, {"max_distance", neighbor_max_distance},
++                {"clearance_steps", required_clearance_steps}, {"threshold", neighbor_threshold},
++                {"exit_threshold", neighbor_exit_threshold}, {"exit_count", neighbor_exit_count},
++                {"fill", neighbor_fill}, {"auto_scale", neighbor_auto_scale}
++            };
++            std::cout << "First-span tracing before resize and refinement | source points " << cells
++                      << " | rays including extra samples " << rays << " | spans " << detected
++                      << " | filled " << filled << " | empty " << empty << std::endl;
++        }
+ 
+         out_surf->meta = neighbor_meta;
+         if (!params.contains("refine")) {
+@@ -1513,6 +1634,7 @@ static int run_main(int argc, char *argv[])
+             return EXIT_FAILURE;
+         }
+         if (!refine.contains("resume_opt")) refine["resume_opt"] = "local";
++        if (first_span && refine["resume_opt"] == "local") refine["resume_local_anchor_to_copy"] = true;
+         for (auto& p : *out_surf->rawPointsPtr())
+             if (!vc::geometry::validSurfacePoint(p)) p = invalid_marker;
+         if (const int threads = refine.value("thread_limit", 0); threads > 0) omp_set_num_threads(threads);
+@@ -1522,6 +1644,7 @@ static int run_main(int argc, char *argv[])
+         refine_meta["vc_gsfs_params"] = refine;
+         refine_meta["vc_gsfs_mode"] = std::string("resume");
+         refine_meta["vc_gsfs_version"] = "dev";
++        if (first_span) refine_meta["vc_neighbor_projection"] = neighbor_meta["vc_neighbor_projection"];
+         add_target_context(refine_meta, vol_path);
+         std::unique_ptr<QuadSurface> refined;
+         try {
+diff --git a/volume-cartographer/core/src/GrowPatch.cpp b/volume-cartographer/core/src/GrowPatch.cpp
+index a9fd3a83daa6e05fa3d63d11d9cfdd755c3a807e..4bd7ff30193f54c3b04c6fe70482e930c16a6e3c 100644
+--- a/volume-cartographer/core/src/GrowPatch.cpp
++++ b/volume-cartographer/core/src/GrowPatch.cpp
+@@ -1867,9 +1867,56 @@ static void local_optimization(const cv::Rect &roi, const cv::Mat_<uchar> &mask,
+ 
+ }
+ 
++// During a neighbor copy, several overlapping local optimizations can move a
++// point onto a different layer. Penalize drifting away from the initial copy
++// more strongly across the sheet than along it. The normal's sign is immaterial.
++struct CopyPositionCost {
++    cv::Vec3d position;
++    cv::Vec3d normal;
++    double tangent;
++
++    template <typename T>
++    bool operator()(const T* xyz, T* residual) const
++    {
++        T height{};
++        for (int i = 0; i < 3; ++i)
++            height += T(normal[i]) * (xyz[i] - T(position[i]));
++        for (int i = 0; i < 3; ++i) {
++            const T along = T(tangent) * (xyz[i] - T(position[i]));
++            residual[i] = T(0.45) * (along + T((1. - tangent) * normal[i]) * height);
++        }
++        return true;
++    }
++};
++
+ struct LocalOptimizationConfig {
+     int max_iterations = 1000;
+     bool use_dense_qr = false;
++    cv::Mat_<cv::Vec3f> initial_copy;
++    cv::Point copy_offset;
++
++    void anchorCopy(ceres::Problem& problem, int row, int col, double* xyz) const
++    {
++        const int r = row - copy_offset.y;
++        const int c = col - copy_offset.x;
++        auto valid = [&](int y, int x) {
++            return y >= 0 && x >= 0 && y < initial_copy.rows && x < initial_copy.cols &&
++                   vc::geometry::validSurfacePoint(initial_copy(y, x));
++        };
++        if (!valid(r, c)) return;
++        const cv::Vec3d center(initial_copy(r, c));
++        auto point = [&](int y, int x) {
++            return valid(y, x) ? cv::Vec3d(initial_copy(y, x)) : center;
++        };
++        auto n = (point(r, c + 1) - point(r, c - 1)).cross(point(r + 1, c) - point(r - 1, c));
++        const double length = cv::norm(n);
++        // At a degenerate vertex use an isotropic prior.
++        const bool oriented = length > 1.e-6 && std::isfinite(length);
++        n = oriented ? n * (1. / length) : cv::Vec3d{};
++        auto* cost = new ceres::AutoDiffCostFunction<CopyPositionCost, 3, 3>(
++            new CopyPositionCost{center, n, oriented ? 0.25 : 1.});
++        problem.AddResidualBlock(cost, nullptr, xyz);
++    }
+ };
+ 
+ struct LocalOptTimingAccumulator {
+@@ -1951,6 +1998,8 @@ static float local_optimization(int radius, const cv::Vec2i &p, TraceParameters
+             }
+             if (cv::norm(p-op) > radius) {
+                 problem.SetParameterBlockConstant(&params.dpoints(op)[0]);
++            } else if (solver_config && !solver_config->initial_copy.empty()) {
++                solver_config->anchorCopy(problem, oy, ox, &params.dpoints(op)[0]);
+             }
+         }
+ 
+@@ -3147,6 +3196,11 @@ static QuadSurface *tracer_body(vcr::Array& volume, float scale, cv::Vec3f origi
+             }
+ 
+             LocalOptimizationConfig resume_local_config;
++            if (params.value("resume_local_anchor_to_copy", false)) {
++                // Immutable between local solves, even for overlapping neighborhoods.
++                resume_local_config.initial_copy = resume_surf->rawPoints().clone();
++                resume_local_config.copy_offset = {resume_pad_x, resume_pad_y};
++            }
+             resume_local_config.max_iterations = params.value("resume_local_max_iters", 1000);
+             if (resume_local_config.max_iterations <= 0) {
+                 std::cerr << "WARNING: resume_local_max_iters must be > 0; defaulting to 1000" << std::endl;
+diff --git a/volume-cartographer/core/test/CMakeLists.txt b/volume-cartographer/core/test/CMakeLists.txt
+index e1df897e5aaf09ba821300b5dbdab85b1d385d01..e4c66a6daecb74d04624b80f2106fc0b5cbc4a19 100644
+--- a/volume-cartographer/core/test/CMakeLists.txt
++++ b/volume-cartographer/core/test/CMakeLists.txt
+@@ -363,6 +363,8 @@ if(VC_BUILD_APPS)
+             TIMEOUT 180)
+     endif()
+ 
++    vc_add_test(NAME test_neighbor_first_span INCLUDES ${PROJECT_SOURCE_DIR}/apps/src)
++
+     # Spawns the built vc_grow_seg_from_seed on a synthetic sheet in store mode.
+     vc_add_test(NAME test_grow_seg_store_mode LIBS doctest::doctest vc_core vc_tracer vc_object_store::vc_object_geometry)
+     add_dependencies(test_grow_seg_store_mode vc_grow_seg_from_seed)
+diff --git a/volume-cartographer/core/test/test_grow_seg_store_mode.cpp b/volume-cartographer/core/test/test_grow_seg_store_mode.cpp
+index e353999f0d5e4fc4c9de4e3d3fc50cc37a9f7209..67f0967a01c027ef30479aaed14c93cca70b7e4c 100644
+--- a/volume-cartographer/core/test/test_grow_seg_store_mode.cpp
++++ b/volume-cartographer/core/test/test_grow_seg_store_mode.cpp
+@@ -133,6 +133,9 @@ TEST_CASE("vc_grow_seg_from_seed grows into and resumes from an object store")
+ 
+ TEST_CASE("A neighbor copy projects and refines in one run and creates one surface")
+ {
++    bool firstSpan = false;
++    SUBCASE("Default neighbor copy") {}
++    SUBCASE("First-span copy records its projection through refinement") { firstSpan = true; }
+     const char* tool = std::getenv("VC_GROW_SEG_FROM_SEED_BIN");
+     REQUIRE(tool);
+     const fs::path dir = fs::temp_directory_path() / ("vc-grow-neighbor-" + util::newUuid());
+@@ -140,9 +143,11 @@ TEST_CASE("A neighbor copy projects and refines in one run and creates one surfa
+     OpenOptions options; options.author = "grow-store-test";
+     { auto store = ObjectStore::create(dir / "objects.vcobj", options); }
+     std::ofstream(dir / "grow.json") << nlohmann::json{{"generations", 6}, {"thread_limit", 1}, {"min_area_cm", 0}}.dump();
+-    std::ofstream(dir / "copy.json") << nlohmann::json{
++    nlohmann::json copyParams{
+         {"mode", "gen_neighbor"}, {"neighbor_dir", "out"}, {"neighbor_max_distance", 80},
+-        {"refine", {{"max_gen", 1}, {"generations", 1}, {"thread_limit", 1}, {"min_area_cm", 0}}}}.dump();
++        {"refine", {{"max_gen", 1}, {"generations", 1}, {"thread_limit", 1}, {"min_area_cm", 0}}}};
++    if (firstSpan) copyParams["neighbor_first_span"] = true;
++    std::ofstream(dir / "copy.json") << copyParams;
+     const std::string common = std::string("\"") + tool + "\" --volume \"" + (dir / "volume.zarr").string() +
+         "\" --store \"" + (dir / "objects.vcobj").string() + "\" --volume-uuid test-volume --tag paths";
+ 
+@@ -157,12 +162,57 @@ TEST_CASE("A neighbor copy projects and refines in one run and creates one surfa
+     const auto meta = nlohmann::json::parse(store.objectByUuid(txn, copied)->meta);
+     CHECK(meta.at("provenance").at("sources") == nlohmann::json::array({grown}));
+     CHECK(meta.at("vc_gsfs_mode") == "resume");  // the projection was refined in the same run
++    CHECK(meta.contains("vc_neighbor_projection") == firstSpan);
++    CHECK(meta.at("vc_gsfs_params").value("resume_local_anchor_to_copy", false) == firstSpan);
++    if (firstSpan) {
++        const auto& projection = meta.at("vc_neighbor_projection");
++        CHECK(projection.at("method") == "first_span_v2");
++        CHECK(projection.at("ray_spans").get<int>() <= projection.at("rays").get<int>());
++        CHECK(projection.at("observed_spans").get<int>() >= 4);
++        CHECK(meta.at("provenance").at("parameters").at("vc_neighbor_projection") == projection);
++    }
+     // The source's vertices outside this small volume are invalid, which leaves one quad to copy.
+     CHECK(load_quad_from_store(vc::objects::LocalStoreReader(store, txn), copied)->countValidPoints() >= 4);
+     std::error_code ignored;
+     fs::remove_all(dir, ignored);
+ }
+ 
++TEST_CASE("An invalid first-span request or missing neighbor leaves the store unchanged")
++{
++    const char* tool = std::getenv("VC_GROW_SEG_FROM_SEED_BIN");
++    REQUIRE(tool);
++    const fs::path dir = fs::temp_directory_path() / ("vc-no-neighbor-" + util::newUuid());
++    writeSheets(dir, {64});
++    OpenOptions options; options.author = "grow-store-test";
++    { auto store = ObjectStore::create(dir / "objects.vcobj", options); }
++    std::ofstream(dir / "grow.json") << nlohmann::json{{"generations", 6}, {"thread_limit", 1}, {"min_area_cm", 0}};
++    const std::string command = std::string("\"") + tool + "\" --volume \"" + (dir / "volume.zarr").string()
++        + "\" --store \"" + (dir / "objects.vcobj").string() + "\" --volume-uuid test-volume --tag paths";
++    const auto uuid = run(command + " --params \"" + (dir / "grow.json").string() +
++                          "\" --rng-seed 1 --seed 64 64 64", dir / "grow.log");
++    const auto copy = command + " --params \"" + (dir / "copy.json").string() + "\" --surface " + uuid;
++    const auto failed = [&](nlohmann::json overrides, const char* message) {
++        nlohmann::json params{{"mode", "gen_neighbor"}, {"neighbor_first_span", true}, {"thread_limit", 1}};
++        params.update(overrides);
++        std::ofstream(dir / "copy.json") << params;
++        REQUIRE(std::system((copy + " > \"" + (dir / "copy.log").string() + "\" 2>&1").c_str()) != 0);
++        std::stringstream log;
++        log << std::ifstream(dir / "copy.log").rdbuf();
++        CHECK(log.str().find(message) != std::string::npos);
++        CHECK(log.str().find("surface_uuid: ") == std::string::npos);
++    };
++    failed({{"neighbor_first_span", "false"}}, "must be true or false");
++    failed({{"neighbor_dir", "sideways"}}, "invalid first-span search");
++    failed({{"neighbor_max_distance", 0}}, "No valid neighboring surface");
++    failed({{"neighbor_dir", "in"}, {"refine", nlohmann::json::object()}}, "No valid neighboring surface");
++    auto store = ObjectStore::open(dir / "objects.vcobj", options);
++    auto txn = store.read();
++    CHECK(store.selectObjects(txn, {}).size() == 1);
++    CHECK(store.objectByUuid(txn, uuid).has_value());
++    std::error_code ignored;
++    fs::remove_all(dir, ignored);
++}
++
+ TEST_CASE("A TIFXYZ import resumes with an optional GrowPatch anchor")
+ {
+     bool request_anchor = false;
+diff --git a/volume-cartographer/apps/VC3D/test/test_neighbor_copy_dialog.cpp b/volume-cartographer/apps/VC3D/test/test_neighbor_copy_dialog.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..118d0583f4f8e8a09ff779551bcc9e1b5c717dc0
+--- /dev/null
++++ b/volume-cartographer/apps/VC3D/test/test_neighbor_copy_dialog.cpp
+@@ -0,0 +1,48 @@
++#include "ToolDialogs.hpp"
++
++#include <QCheckBox>
++#include <QGroupBox>
++#include <QSpinBox>
++#include <QTest>
++
++class TestNeighborCopyDialog : public QObject
++{
++    Q_OBJECT
++private slots:
++    void firstSpanIsOptIn()
++    {
++        NeighborCopyDialog dialog(nullptr, "Source", {{"mask", "Surface mask", "volume.zarr"}},
++                                  "mask", "paths");
++        dialog.show();
++        auto* option = dialog.findChild<QCheckBox*>("neighborFirstSpan");
++        QVERIFY(option);
++        auto* advanced = dialog.findChild<QGroupBox*>("neighborFirstPass");
++        QVERIFY(advanced);
++        auto* spikes = dialog.findChild<QSpinBox*>("neighborSpikeWindow");
++        QVERIFY(spikes);
++        QVERIFY(option->isVisible());
++        QVERIFY(!option->isChecked());
++        const QJsonObject original{
++            {"neighbor_max_distance", 200}, {"neighbor_min_clearance", 4},
++            {"neighbor_fill", true}, {"neighbor_interp_window", 5},
++            {"generations", 2}, {"neighbor_spike_window", 2}};
++        QCOMPARE(dialog.firstPassParams(), original);
++        QTest::keyClick(option, Qt::Key_Space);
++        auto centered = original;
++        centered["neighbor_first_span"] = true;
++        QCOMPARE(dialog.firstPassParams(), centered);
++        advanced->setChecked(true);
++        QVERIFY(!spikes->isEnabled());
++        QVERIFY(option->isVisible());
++        advanced->setChecked(false);
++        QVERIFY(option->isVisible());
++        QCOMPARE(dialog.firstPassParams(), centered);
++        QTest::keyClick(option, Qt::Key_Space);
++        QCOMPARE(dialog.firstPassParams(), original);
++        advanced->setChecked(true);
++        QVERIFY(spikes->isEnabled());
++    }
++};
++
++QTEST_MAIN(TestNeighborCopyDialog)
++#include "test_neighbor_copy_dialog.moc"
+diff --git a/volume-cartographer/apps/src/NeighborFirstSpan.hpp b/volume-cartographer/apps/src/NeighborFirstSpan.hpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..42b17592ede6bf660b0476be67ead63ab7cccb04
+--- /dev/null
++++ b/volume-cartographer/apps/src/NeighborFirstSpan.hpp
+@@ -0,0 +1,348 @@
++// First-span estimation for copying a grid onto an adjacent sheet.
++// All distances and coordinates are in volume voxels. No instance IDs are used.
++#pragma once
++
++#include <opencv2/core.hpp>
++
++#include <algorithm>
++#include <array>
++#include <cmath>
++#include <utility>
++#include <vector>
++
++namespace vc::first_span {
++
++using Points = cv::Mat_<cv::Vec3f>;
++using Mask = cv::Mat_<unsigned char>;
++using Spans = cv::Mat_<cv::Vec2f>; // first and last observed foreground distances, zero on a miss
++
++struct RaySearch {
++    double step;
++    double max_distance;
++    double threshold;
++    double exit_threshold;
++    int exit_count;
++    int clearance_steps;
++    std::array<int, 3> shape_zyx;
++
++    bool contains(const cv::Vec3d& p) const
++    {
++        for (int i = 0; i < 3; ++i)
++            if (!(p[i] >= 0. && p[i] < shape_zyx[2 - i])) return false;
++        return true;
++    }
++
++    // Sample the binary mask at integer voxel centers. Trilinear sampling at a
++    // fractional position would move the threshold crossing when 1 becomes 255.
++    // A ray ending inside foreground contributes only its observed portion.
++    template <typename Sample>
++    cv::Vec2f trace(const cv::Vec3d& start, const cv::Vec3d& normal, Sample sample) const
++    {
++        cv::Vec2f span{};
++        int below = 0;
++        if (!contains(start) || max_distance <= 0.) return span;
++        // A miss at the source is not an exit. A source displaced into air
++        // can otherwise generate a confident copy of the very same sheet.
++        // Accept a one-voxel registration error along either normal.
++        double entry = -1.;
++        for (double offset : {0., -1., 1.}) {
++            if (std::abs(offset) > max_distance) continue;
++            cv::Vec3d p = start + normal * offset;
++            for (int i = 0; i < 3; ++i) p[i] = std::nearbyint(p[i]);
++            if (!contains(p)) continue;
++            const double value = sample(p);
++            if (!std::isfinite(value)) return span;
++            if (value >= threshold) {
++                entry = std::max(0., offset);
++                break;
++            }
++        }
++        if (entry < 0) return span;
++        for (int k = std::max(1, clearance_steps); k * step <= max_distance; ++k) {
++            const double t = k * step;
++            if (t <= entry) continue;
++            cv::Vec3d p = start + normal * t;
++            for (int i = 0; i < 3; ++i) p[i] = std::nearbyint(p[i]);
++            if (!contains(p)) break;
++            const double value = sample(p);
++            if (!std::isfinite(value)) break;
++            if (below < exit_count) {
++                below = value <= exit_threshold ? below + 1 : 0;
++            } else if (value >= threshold) {
++                if (span[0] == 0) span[0] = static_cast<float>(t);
++                span[1] = static_cast<float>(t);
++            } else if (span[0] > 0) {
++                break;
++            }
++        }
++        return span;
++    }
++};
++
++inline float midpoint(const cv::Vec2f& span)
++{
++    return 0.5f * (span[0] + span[1]);
++}
++
++inline void stabilizeNormals(Points& normals, const Mask& valid)
++{
++    // Never let opposite faces across a sharp bend cancel one another.
++    Points filtered = normals.clone();
++    #pragma omp parallel for schedule(static)
++    for (int r = 0; r < normals.rows; ++r) {
++        for (int c = 0; c < normals.cols; ++c) {
++            if (!valid(r, c)) continue;
++            cv::Vec3f sum{};
++            for (int y = std::max(0, r - 2); y <= std::min(normals.rows - 1, r + 2); ++y)
++                for (int x = std::max(0, c - 2); x <= std::min(normals.cols - 1, c + 2); ++x)
++                    if (valid(y, x) && normals(y, x).dot(normals(r, c)) > 0.8f)
++                        sum += normals(y, x);
++            const float length = static_cast<float>(cv::norm(sum));
++            if (length > 0) filtered(r, c) = sum * (1.f / length);
++        }
++    }
++    normals = std::move(filtered);
++}
++
++// The median is a local spacing estimate. A very early hit may be a split
++// within the starting sheet. A late hit may be the first layer beyond a hole.
++// Keep late observations weakly, to allow genuine increases in local spacing.
++inline float seedDepth(const cv::Vec2f& span, float median, float& confidence)
++{
++    if (span[0] <= 0) {
++        confidence = 0.f;
++        return median;
++    }
++    const float center = midpoint(span);
++    const bool early = center < 0.65f * median;
++    confidence = early || center > 1.45f * median ? 0.15f : 1.f;
++    const float quarter = 0.25f * (span[1] - span[0]);
++    return early ? median : std::clamp(median, center - quarter, center + quarter);
++}
++
++// Relax the full displacement between sheets. Averaging just depth cannot
++// correct lateral bunching when neighboring normals converge. Each pass reads
++// the previous field, so the result is independent of traversal order.
++inline void relax(const Points& source, const Mask& valid, const Spans& spans,
++                  Points& normals, cv::Mat_<float>& depths, float maxDistance, bool fill)
++{
++    const int rows = source.rows, cols = source.cols;
++    cv::Mat_<float> confidence(rows, cols, -1.f);
++    Points displacement(rows, cols, cv::Vec3f{});
++    Points next(rows, cols);
++    for (int r = 0; r < rows; ++r) {
++        for (int c = 0; c < cols; ++c) {
++            const auto span = spans(r, c);
++            if (!valid(r, c) || !(depths(r, c) > 0) || (!fill && span[0] == 0)) {
++                depths(r, c) = -1.f;
++                continue;
++            }
++            depths(r, c) = seedDepth(span, depths(r, c), confidence(r, c));
++            displacement(r, c) = normals(r, c) * depths(r, c);
++        }
++    }
++    for (int pass = 0; pass < 6; ++pass) {
++        #pragma omp parallel for schedule(static)
++        for (int r = 0; r < rows; ++r) {
++            for (int c = 0; c < cols; ++c) {
++                const float trust = confidence(r, c);
++                if (trust < 0) continue;
++                const cv::Vec3f p = source(r, c), n = normals(r, c);
++                const float depth = depths(r, c);
++                const cv::Vec3f seed = n * depth;
++                float total = 0;
++                cv::Vec3f mean{}, meanSource{};
++                for (int y = std::max(0, r - 1); y <= std::min(rows - 1, r + 1); ++y) {
++                    for (int x = std::max(0, c - 1); x <= std::min(cols - 1, c + 1); ++x) {
++                        if ((y == r && x == c) || confidence(y, x) < 0) continue;
++                        if (n.dot(normals(y, x)) <= 0.5f) continue;
++                        const auto q = source(y, x);
++                        const float distance = static_cast<float>(cv::norm(p - q));
++                        if (!(distance > 1.e-6f)) continue;
++                        const auto neighborSeed = normals(y, x) * depths(y, x);
++                        const float jump = n.dot(seed - neighborSeed) / (0.35f * depth);
++                        float weight = (0.35f + 0.65f * confidence(y, x)) / distance;
++                        weight /= 1.f + jump * jump;
++                        mean += displacement(y, x) * weight;
++                        meanSource += q * weight;
++                        total += weight;
++                    }
++                }
++                if (total <= 0) {
++                    next(r, c) = displacement(r, c);
++                    continue;
++                }
++                mean *= 1.f / total;
++                meanSource *= 1.f / total;
++                const float z = n.dot(mean);
++                const auto tangent = mean - z * n;
++                const float hold = 0.30f * (0.15f + 0.85f * trust);
++                float target = z + hold * (depth - z) + 0.5f * (1 - hold) * n.dot(meanSource - p);
++                if (trust == 1.f) {
++                    const auto span = spans(r, c);
++                    const float mid = midpoint(span), margin = 0.4f * (span[1] - span[0]);
++                    target += 0.5f * (std::clamp(target, mid - margin, mid + margin) - target);
++                }
++                next(r, c) = target * n + 0.82f * tangent;
++            }
++        }
++        std::swap(displacement, next);
++    }
++    for (int r = 0; r < rows; ++r) {
++        for (int c = 0; c < cols; ++c) {
++            if (confidence(r, c) < 0) continue;
++            const auto d = displacement(r, c);
++            const float length = static_cast<float>(cv::norm(d));
++            if (!(d.dot(normals(r, c)) > 0) || !std::isfinite(length) || !(length > 0)) {
++                depths(r, c) = -1.f;
++                continue;
++            }
++            normals(r, c) = d * (1.f / length);
++            depths(r, c) = std::min(maxDistance, length);
++        }
++    }
++}
++
++// Work at about five voxels per interval, but return a mesh at the original
++// pitch. Bound the extra working set even for stitched input surfaces.
++inline int subdivisions(cv::Size size, cv::Vec2f scale)
++{
++    if (size.width < 2 || size.height < 2 ||
++        !(scale[0] > 0 && scale[1] > 0)) return 1;
++    const double pitch = 1. / std::max(scale[0], scale[1]);
++    int count = pitch >= 15 ? 4 : pitch >= 7.5 ? 2 : 1;
++    constexpr double budget = 4'000'000;
++    while (count > 1 && ((size.width - 1.) * count + 1.) *
++           ((size.height - 1.) * count + 1.) > budget) count /= 2;
++    return count;
++}
++
++// A surface can pass a point twice, and one sheet can split into two
++// foreground runs. Require a local group of compatible measurements before
++// fitting a coarse vertex. Count misses in the first fraction, not the second.
++// Single-sample spans can support a uniformly thin mask on their own.
++template <typename Valid>
++bool corroborated(const Points& source, const Spans& spans, int cy, int cx, float depth, Valid valid)
++{
++    const float tolerance = std::max(1.5f, 0.25f * depth);
++    int available = 0, observed = 0, wide = 0, agree = 0, wideAgree = 0;
++    for (int r = std::max(0, cy - 3); r <= std::min(source.rows - 1, cy + 3); ++r) {
++        for (int c = std::max(0, cx - 3); c <= std::min(source.cols - 1, cx + 3); ++c) {
++            if (!valid(source(r, c))) continue;
++            ++available;
++            const auto span = spans(r, c);
++            if (span[0] <= 0) continue;
++            ++observed;
++            const bool extended = span[1] - span[0] >= 1.f;
++            if (extended) ++wide;
++            if (std::abs(midpoint(span) - depth) < tolerance) {
++                ++agree;
++                if (extended) ++wideAgree;
++            }
++        }
++    }
++    const int votes = wide ? wideAgree : agree;
++    return votes >= 2 && 5 * votes >= available && 5 * votes >= 2 * observed;
++}
++
++// Fit the subsampled surface at the native pitch. Never restore a missing
++// center point here. The caller has already applied the user's fill setting.
++template <typename Valid>
++Points fitGrid(const Points& source, const Points& sampledSource, const Points& target,
++               const Spans& spans, int count, const RaySearch& search, Valid valid)
++{
++    const int h = source.rows, w = source.cols, radius = count / 2;
++    const cv::Vec3f missing{-1.f, -1.f, -1.f};
++    Points fit(h, w, missing);
++    for (int r = 0; r < h; ++r) {
++        for (int c = 0; c < w; ++c) {
++            const int cy = r * count, cx = c * count;
++            if (!valid(source(r, c)) || !valid(target(cy, cx))) continue;
++            float weight = 0.f;
++            cv::Vec3f mean{};
++            for (int y = std::max(0, cy - radius); y <= std::min(target.rows - 1, cy + radius); ++y) {
++                for (int x = std::max(0, cx - radius); x <= std::min(target.cols - 1, cx + radius); ++x) {
++                    if (!valid(sampledSource(y, x))) continue;
++                    const int d2 = (y - cy) * (y - cy) + (x - cx) * (x - cx);
++                    const float k = std::exp(-2.f * d2 / (radius * radius));
++                    if (!valid(target(y, x))) continue;
++                    mean += k * (target(y, x) - sampledSource(y, x));
++                    weight += k;
++                }
++            }
++            if (weight <= 0) continue;
++            mean *= 1.f / weight;
++            if (!corroborated(sampledSource, spans, cy, cx, float(cv::norm(mean)), valid)) continue;
++            fit(r, c) = source(r, c) + mean;
++        }
++    }
++
++    // Three lumped least-squares updates. Distribute interpolation residuals
++    // to the four contributing vertices. Bound the influence of a distant hit.
++    for (int pass = 0; pass < 3; ++pass) {
++        Points residual(h, w, cv::Vec3f{});
++        cv::Mat_<float> mass(h, w, 0.f);
++        for (int y = 0; y < target.rows; ++y) {
++            for (int x = 0; x < target.cols; ++x) {
++                if (!valid(target(y, x))) continue;
++                const int r = std::min(h - 2, y / count), c = std::min(w - 2, x / count);
++                if (!valid(fit(r, c)) || !valid(fit(r, c + 1)) ||
++                    !valid(fit(r + 1, c)) || !valid(fit(r + 1, c + 1))) continue;
++                const float a = float(y) / count - r, b = float(x) / count - c;
++                const auto estimate = fit(r, c) * ((1 - a) * (1 - b)) + fit(r, c + 1) * ((1 - a) * b)
++                                    + fit(r + 1, c) * (a * (1 - b)) + fit(r + 1, c + 1) * (a * b);
++                const auto delta = target(y, x) - estimate;
++                const float trust = 6.f / std::max(6.f, static_cast<float>(cv::norm(delta)));
++                for (int i = 0; i < 2; ++i) {
++                    for (int j = 0; j < 2; ++j) {
++                        const float k = (i ? a : 1 - a) * (j ? b : 1 - b) * trust;
++                        residual(r + i, c + j) += k * delta;
++                        mass(r + i, c + j) += k;
++                    }
++                }
++            }
++        }
++        for (int r = 0; r < h; ++r)
++            for (int c = 0; c < w; ++c)
++                if (mass(r, c) > 0) fit(r, c) += residual(r, c) * (1.f / mass(r, c));
++    }
++    for (int r = 0; r < h; ++r) {
++        for (int c = 0; c < w; ++c) {
++            auto& p = fit(r, c);
++            if (!search.contains(p) || cv::norm(p - source(r, c)) > search.max_distance ||
++                (p - source(r, c)).dot(target(r * count, c * count) - source(r, c)) <= 0) p = missing;
++        }
++    }
++    return fit;
++}
++
++// Use the same available quads on both sides. A missing boundary is not
++// evidence that the surviving part of a sheet has shrunk. Measure in 3D.
++template <typename Valid>
++double areaScale(const Points& source, const Points& target, Valid valid)
++{
++    const auto faceArea = [&](const Points& grid, int r, int c) {
++        const auto a = grid(r, c), b = grid(r, c + 1), d = grid(r + 1, c), e = grid(r + 1, c + 1);
++        if (!valid(a) || !valid(b) || !valid(d) || !valid(e)) return 0.;
++        return cv::norm((b - a).cross(d - a)) + cv::norm((d - e).cross(b - e));
++    };
++    std::vector<float> ratios;
++    for (int r = 0; r + 1 < source.rows; ++r) {
++        for (int c = 0; c + 1 < source.cols; ++c) {
++            const double a = faceArea(source, r, c), b = faceArea(target, r, c);
++            if (a > 1.e-8 && b > 1.e-8) {
++                ratios.push_back(static_cast<float>(b / a));
++            }
++        }
++    }
++    if (ratios.empty()) return 0.;
++    // A jump can stretch a handful of quads arbitrarily. It must not set
++    // the resolution, and thus memory use, of an entire projected sheet.
++    const std::size_t larger = std::count_if(ratios.begin(), ratios.end(), [](float x) { return x > 1.f; });
++    if (4 * std::min(larger, ratios.size() - larger) >= ratios.size()) return 1.;
++    auto mid = ratios.begin() + ratios.size() / 2;
++    std::nth_element(ratios.begin(), mid, ratios.end());
++    return std::sqrt(*mid);
++}
++
++} // namespace vc::first_span
+diff --git a/volume-cartographer/core/test/test_neighbor_first_span.cpp b/volume-cartographer/core/test/test_neighbor_first_span.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f91fc13c3a8973edd013fa074456dcfe51b0d0f
+--- /dev/null
++++ b/volume-cartographer/core/test/test_neighbor_first_span.cpp
+@@ -0,0 +1,145 @@
++#define DOCTEST_CONFIG_IMPLEMENT_WITH_MAIN
++#include <doctest/doctest.h>
++
++#include "NeighborFirstSpan.hpp"
++
++#include <limits>
++#include <stdexcept>
++
++using namespace vc::first_span;
++
++TEST_CASE("A binary ray must exit its source before entering the first observed sheet")
++{
++    RaySearch search{1., 32., 1., 0.5, 2, 1, {32, 16, 12}};
++    for (double amplitude : {1., 255.}) {
++        auto sample = [=](const cv::Vec3d& p) {
++            REQUIRE(p[0] == 6);
++            REQUIRE(p[1] == 5);
++            const int z = static_cast<int>(p[2]);
++            REQUIRE(p[2] == z);
++            // A one-voxel gap still belongs to the source at this exit_count.
++            return (z <= 4 || z == 6 || (z >= 13 && z <= 17) || z >= 24) ? amplitude : 0.;
++        };
++        const auto span = search.trace({6.2, 4.8, 2.2}, {0., 0., 1.}, sample);
++        CHECK(span[0] == 11.f);
++        CHECK(span[1] == 15.f);
++        CHECK(midpoint(span) == 13.f);
++        const auto inward = search.trace({6., 5., 27.}, {0., 0., -1.}, sample);
++        CHECK(inward[0] == 10.f);
++        CHECK(inward[1] == 14.f);
++    }
++}
++
++TEST_CASE("Ray search respects clearance, fractional distance, volume bounds and unavailable data")
++{
++    RaySearch search{1.5, 5.9, 1., 0.5, 1, 2, {64, 8, 7}};
++    int reads = 0;
++    auto span = search.trace({1., 2., 5.}, {0., 0., 1.}, [&](const cv::Vec3d& p) {
++        if (p[2] == 5.) return 1.;
++        ++reads;
++        CHECK(p[2] >= 8.);
++        CHECK(p[2] <= 10.);
++        return p[2] >= 9. ? 255. : 0.;
++    });
++    CHECK(reads == 2);
++    CHECK(span[0] == 4.5f);
++    CHECK(span[1] == 4.5f);
++    search = {1., 80., 1., 0.5, 1, 0, {64, 8, 7}};
++    span = search.trace({4., 2., 5.}, {1., 0., 0.}, [](const cv::Vec3d& p) {
++        REQUIRE(p[0] < 7.);
++        return p[0] == 4. || p[0] == 6. ? 1. : 0.;
++    });
++    CHECK(midpoint(span) == 2.f);
++    const auto miss = search.trace({2., 2., 0.}, {0., 0., 1.}, [](const cv::Vec3d& p) {
++        if (p[2] == 2) return std::numeric_limits<double>::quiet_NaN();
++        return p[2] == 0 || p[2] >= 4 ? 1. : 0.;
++    });
++    CHECK(midpoint(miss) == 0.f);
++    const auto sheet = [](const cv::Vec3d& p) { return p[2] >= 15 && p[2] <= 20 ? 1. : 0.; };
++    for (double z : {4., 13., 14., 15., 19., 20., 21.}) {
++        const auto single = search.trace({2., 2., z}, {0., 0., 1.}, sheet);
++        CHECK(single[0] == 0.f);
++    }
++    const auto close = search.trace({2., 2., 14.}, {0., 0., 1.}, [&](const cv::Vec3d& p) {
++        return p[2] >= 26. ? 1. : sheet(p);
++    });
++    CHECK(close[0] == 12.f);
++    CHECK_THROWS_AS(search.trace({2., 2., 0.}, {0., 0., 1.}, [](const auto&) -> double {
++        throw std::runtime_error("read error");
++    }), std::runtime_error);
++}
++
++TEST_CASE("An isolated source split cannot displace a parallel sheet, and holes remain optional")
++{
++    const cv::Vec3f n{0.f, 0.f, 1.f};
++    Points source(7, 7);
++    for (int y = 0; y < 7; ++y)
++        for (int x = 0; x < 7; ++x)
++            source(y, x) = {float(5 * x), float(5 * y), 4.f};
++    Mask valid(7, 7, uchar(1));
++    valid(4, 4) = 0;
++    Spans spans(7, 7, cv::Vec2f(17, 23));
++    spans(1, 1) = {5, 7};
++    spans(3, 3) = {};
++    for (bool fill : {false, true}) {
++        cv::Mat_<float> median(7, 7, 20.f);
++        Points normals(7, 7, n);
++        normals(0, 6) = -n;
++        stabilizeNormals(normals, valid);
++        CHECK(normals(0, 6) == -n);
++        CHECK(normals(1, 5) == n);
++        relax(source, valid, spans, normals, median, 40.f, fill);
++        CHECK(std::abs(median(1, 1) - 20.f) < 1.e-4f);
++        CHECK(median(4, 4) < 0.f);
++        if (fill) CHECK(std::abs(median(3, 3) - 20.f) < 1.e-4f);
++        else CHECK(median(3, 3) < 0.f);
++        CHECK(cv::norm(normals(2, 2) - n) < 1.e-6);
++    }
++}
++
++TEST_CASE("The coarse fit preserves a continuous near sheet, a hole and the original pitch")
++{
++    const int count = subdivisions({5, 4}, {0.05f, 0.05f});
++    REQUIRE(count == 4);
++    CHECK(subdivisions({5, 4}, {0.10f, 0.10f}) == 2);
++    CHECK(subdivisions({5, 4}, {0.25f, 0.25f}) == 1);
++    CHECK(subdivisions({12000, 20000}, {0.05f, 0.05f}) == 1);
++    CHECK(subdivisions({1, 10}, {0.05f, 0.05f}) == 1);
++    const RaySearch search{1., 20., 1., 0.5, 1, 0, {128, 128, 128}};
++    const cv::Vec3f missing{-1.f, -1.f, -1.f};
++    const auto valid = [&](const cv::Vec3f& p) { return search.contains(p); };
++    Points source(4, 5), sampled(13, 17), target(13, 17);
++    Spans spans(13, 17, cv::Vec2f{7.f, 11.f});
++    for (int y = 0; y < sampled.rows; ++y) {
++        for (int x = 0; x < sampled.cols; ++x) {
++            sampled(y, x) = {12.f + 5 * x, 18.f + 5 * y, 41.f};
++            target(y, x) = {12.f + 5 * x, 18.f + 5 * y, 50.f};
++            if (y % count == 0 && x % count == 0) source(y / count, x / count) = sampled(y, x);
++        }
++    }
++    target(4, 4) = missing;
++    auto fit = fitGrid(source, sampled, target, spans, count, search, valid);
++    CHECK(fit.size() == source.size());
++    CHECK(fit(1, 1) == missing);
++    for (int r = 0; r < fit.rows; ++r)
++        for (int c = 0; c < fit.cols; ++c)
++            if (r != 1 || c != 1) CHECK(cv::norm(fit(r, c) - target(r * count, c * count)) < 1.e-4);
++    CHECK(areaScale(source, fit, valid) == doctest::Approx(1.));
++    fit.col(0).setTo(missing);
++    for (auto& p : fit) if (valid(p)) p[0] *= 1.25f;
++    CHECK(areaScale(source, fit, valid) == doctest::Approx(std::sqrt(1.25)));
++
++    // A thin layer near the source is still valid. A disagreement with the
++    // observed depths warrants a gap, even when the fit looks smooth.
++    spans.setTo(cv::Vec2f{9.f, 9.f});
++    CHECK(corroborated(sampled, spans, 8, 8, 9.f, valid));
++    spans(cv::Rect(5, 5, 7, 7)).setTo(cv::Vec2f{18.f, 20.f});
++    spans(cv::Rect(7, 7, 3, 3)).setTo(cv::Vec2f{7.f, 11.f});
++    fit = fitGrid(source, sampled, target, spans, count, search, valid);
++    CHECK(fit(2, 2) == missing);
++    CHECK(valid(fit(0, 0)));
++    target.setTo(cv::Vec3f{12.f, 18.f, 100.f});
++    spans.setTo(cv::Vec2f{58.f, 60.f});
++    fit = fitGrid(source, sampled, target, spans, count, search, valid);
++    CHECK(areaScale(source, fit, valid) == 0.);
++}

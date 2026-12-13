@@ -1,0 +1,5 @@
+# Source modification notice · 12 December 2026
+
+First-span contributors modified Volume Cartographer from the [vILLA source revision f182f60bde294c50583515b7a1e97e44386af848](https://github.com/ScrollPrize/villa/tree/f182f60bde294c50583515b7a1e97e44386af848/volume-cartographer). This patch changes the Copy Neighbor dialog and command, command-line projection, local refinement and tests. [File hashes](patch.json) list every affected source path. Upstream copyright and warranty notices remain in effect.
+
+The application changes, combined work and application-specific review tools are provided under the GNU General Public License version 3 or later. See COPYING and NOTICE.vc3d. The separately created NeighborFirstSpan.hpp and test_neighbor_first_span.cpp are also available independently under LICENSE.first-span. LICENSE.villa records the wider repository's MIT notice. It does not replace Volume Cartographer's own terms. No license for external data or third-party components is granted here.

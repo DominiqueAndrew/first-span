@@ -1,0 +1,75 @@
+{
+  "bank": "test",
+  "fixtures": "test-genuine.nosync",
+  "sources": [
+    "g0"
+  ],
+  "steps": [
+    20
+  ],
+  "volume": "test-255",
+  "grids": "test-grids20",
+  "overrides": {
+    "neighbor_max_distance": 200,
+    "neighbor_auto_scale": true,
+    "refine": {
+      "generations": 1,
+      "max_gen": 1,
+      "resume_local_opt_step": 20,
+      "resume_local_opt_radius": 40,
+      "resume_local_max_iters": 1000,
+      "resume_local_dense_qr": false,
+      "thread_limit": 1
+    }
+  },
+  "arms": {
+    "release": {
+      "binary": "gold",
+      "params": {}
+    },
+    "off": {
+      "params": {}
+    },
+    "on": {
+      "params": {
+        "neighbor_first_span": true
+      }
+    },
+    "half": {
+      "binary": "gold",
+      "params": {
+        "neighbor_threshold": 127.5
+      }
+    },
+    "fine": {
+      "binary": "gold",
+      "params": {},
+      "resample": true,
+      "grids": "test-grids5"
+    },
+    "fine_on": {
+      "params": {
+        "neighbor_first_span": true
+      },
+      "resample": true,
+      "grids": "test-grids5"
+    },
+    "equal": {
+      "binary": "gold",
+      "params": {},
+      "resample": true,
+      "skip_refine": true
+    },
+    "orig": {
+      "binary": "gold",
+      "params": {},
+      "skip_refine": true
+    },
+    "projection": {
+      "params": {
+        "neighbor_first_span": true
+      },
+      "skip_refine": true
+    }
+  }
+}

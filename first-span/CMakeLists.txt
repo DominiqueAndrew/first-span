@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MIT
+cmake_minimum_required(VERSION 3.16)
+project(FirstSpan LANGUAGES CXX)
+find_package(OpenCV 4.5 REQUIRED COMPONENTS core imgcodecs)
+add_executable(first_span project.cpp)
+target_compile_features(first_span PRIVATE cxx_std_17)
+target_include_directories(first_span PRIVATE ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(first_span PRIVATE ${OpenCV_LIBS})
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  target_compile_options(first_span PRIVATE -ffp-contract=off)
+endif()

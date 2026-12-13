@@ -1,0 +1,40 @@
+{
+ "after": {
+  "volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp": "50f42952d485226369711a447a21680974f386b0b35a927036f1374e03204c3c",
+  "volume-cartographer/apps/VC3D/ToolDialogs.cpp": "d5619a424f27d5532d5547764b3e01981efbb740653475ac23e26d69d93a2b16",
+  "volume-cartographer/apps/VC3D/ToolDialogs.hpp": "73973663ca3599c7fb003e11776693bd43974aeadd8547a689b569a96f339e7c",
+  "volume-cartographer/apps/VC3D/test/CMakeLists.txt": "acda75752175564ed51fc9cd61a0dbf9b9068d6aad20f8bd02d6f3a5f6225ee5",
+  "volume-cartographer/apps/VC3D/test/test_neighbor_copy_dialog.cpp": "f822f58d143c58ff6692bd9ff0e34007766e39dd5b00de4539a633e8d6a8c85e",
+  "volume-cartographer/apps/src/NeighborFirstSpan.hpp": "25e11f9c90d3a8d2955f588a619fc86eebecc36acb294e167813e25417ab5f39",
+  "volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp": "78ab8a53215fc3465a5f0bb7681af71cb51dfa07d5247328e7032e06d63956cd",
+  "volume-cartographer/core/src/GrowPatch.cpp": "688add4e222cd7f9c63b2512dd6d5230459ede1c9519685eb7b29e9917144970",
+  "volume-cartographer/core/test/CMakeLists.txt": "0fcc3be7e225892b2fb8da12a46d0c239c09a9d2cb12a79b0e0fe2fdc31275dd",
+  "volume-cartographer/core/test/test_grow_seg_store_mode.cpp": "b201ca32159cc352951191a1d94d71c7a20f38fb42a4471e5398ed8a669fb46c",
+  "volume-cartographer/core/test/test_neighbor_first_span.cpp": "15266b3c66a892fe8705f332cfd9507d0b7344c7acf732896ad05a3db88e572e"
+ },
+ "before": {
+  "volume-cartographer/apps/VC3D/SegmentationCommandHandler.cpp": "23b16dcdba091a4d29e15ca26ffe43386318784c94ac386355d033e7181fc2b5",
+  "volume-cartographer/apps/VC3D/ToolDialogs.cpp": "be29854a6fbf66104686d9a64fb903ee06ee925aeb11ec3ad215e71164b35317",
+  "volume-cartographer/apps/VC3D/ToolDialogs.hpp": "ed8decd28e49060aa748bab20caedf99c5fda2fa9fe1a59eedc061fde7378885",
+  "volume-cartographer/apps/VC3D/test/CMakeLists.txt": "ce0ea051167d23f43066674194690421685db6dff8a7c0a50d26dc805520c1e6",
+  "volume-cartographer/apps/src/vc_grow_seg_from_seed.cpp": "0c0def997157a31e4f8233d02b339b0aa4d8e347c2637ca85e647e66c18c6284",
+  "volume-cartographer/core/src/GrowPatch.cpp": "658e757f631642c7791ed789d0490144faca28075a23f4a061fa7b3bcd742f7c",
+  "volume-cartographer/core/test/CMakeLists.txt": "1124bc8d1308c1e488ffad7553e93f2d9d172ef5cf3e29b4a0b918d8a446f42f",
+  "volume-cartographer/core/test/test_grow_seg_store_mode.cpp": "ca7c548ac538ff957f162ce50ddbbf530ece2ca4e4e559f0ad0cbd3a60376b16"
+ },
+ "checks": [
+  "clean index",
+  "apply 11 files",
+  "same hashes as tested sources",
+  "reverse",
+  "unchanged index"
+ ],
+ "freeze": "c26db1b7252e7b007ae644509f5ffd7d25e45852bd7ec07b46591830ac157348",
+ "patch": {
+  "bytes": 61509,
+  "sha256": "1f9d387136008be8a8b0ca296a9310f3feea1b9657ac5a4be197e36ed2b2bc8a"
+ },
+ "repository": "https://github.com/ScrollPrize/villa",
+ "revision": "f182f60bde294c50583515b7a1e97e44386af848",
+ "tested_manifest": "4acc1e11406a85c07f2cf88d2c15a69a52f43b7aae3f963abdaaae3ba561b58c"
+}

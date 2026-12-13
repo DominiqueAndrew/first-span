@@ -1,0 +1,62 @@
+{
+  "bank": "test",
+  "fixtures": "test-genuine.nosync",
+  "sources": [
+    "g0"
+  ],
+  "steps": [
+    4
+  ],
+  "volume": "test-255",
+  "grids": "test-grids4",
+  "overrides": {
+    "neighbor_max_distance": 200,
+    "neighbor_auto_scale": true,
+    "refine": {
+      "generations": 1,
+      "max_gen": 1,
+      "resume_local_opt_step": 20,
+      "resume_local_opt_radius": 40,
+      "resume_local_max_iters": 1000,
+      "resume_local_dense_qr": false,
+      "thread_limit": 1
+    }
+  },
+  "arms": {
+    "release": {
+      "binary": "gold",
+      "params": {}
+    },
+    "off": {
+      "params": {}
+    },
+    "on": {
+      "params": {
+        "neighbor_first_span": true
+      }
+    },
+    "half": {
+      "binary": "gold",
+      "params": {
+        "neighbor_threshold": 127.5
+      }
+    },
+    "projection": {
+      "params": {
+        "neighbor_first_span": true
+      },
+      "skip_refine": true
+    },
+    "unanchored": {
+      "binary": "unanchored",
+      "params": {
+        "neighbor_first_span": true
+      }
+    },
+    "orig": {
+      "binary": "gold",
+      "params": {},
+      "skip_refine": true
+    }
+  }
+}

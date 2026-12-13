@@ -1,0 +1,11 @@
+# Optional review targets. Pass this file using an absolute CMAKE_PROJECT_INCLUDE.
+if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR AND NOT COMMAND first_span_review_targets)
+  function(first_span_review_targets)
+    foreach(tool IN ITEMS fixture through atlas)
+      add_executable(first_span_${tool} EXCLUDE_FROM_ALL "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${tool}.cpp")
+      target_link_libraries(first_span_${tool} PRIVATE vc_core vc_reader::reader)
+      target_compile_features(first_span_${tool} PRIVATE cxx_std_23)
+    endforeach()
+  endfunction()
+  cmake_language(DEFER CALL first_span_review_targets)
+endif()

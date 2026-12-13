@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Copy Neighbor · Scroll 1 · VC3D</title>
+<style>
+:root{color-scheme:dark;--paper:#eceee7;--dim:#b0b8b7;--panel:#171d20;--line:#353e40;--dark:#0d1113;--warm:#ffbc65;--cool:#6ae9d0;--base:#b9c4ff;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--dark);color:var(--paper);min-width:280px}
+main{max-width:1510px;margin:auto;padding:0 clamp(15px,3.3vw,60px) 42px}
+h1,h2,p,dl,dd,figure{margin:0}
+button,select,input{font:inherit;cursor:pointer}
+button,select{color:inherit;border:1px solid #404849;background:#20272a;border-radius:6px;padding:7px 10px;line-height:1.2}
+button:hover,select:hover{border-color:var(--dim)}button:active{transform:translateY(1px)}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cool);outline-offset:3px}
+input{accent-color:var(--cool)}input[type=checkbox]{margin:0 6px 0 0;width:15px;height:15px}
+header,.row,.brand,.status,.options,.control,.inline,figcaption,summary{display:flex;align-items:center;gap:10px}
+header,.row,figcaption,summary{justify-content:space-between}
+header{min-height:66px;border-bottom:1px solid var(--line)}
+.brand{font-weight:650;letter-spacing:.3px}
+.brand span{color:var(--dim);font-weight:400;padding-left:14px;border-left:1px solid #435051;margin-left:5px}
+.mono,.status,.tag,output,dt,.label,.rail button,figcaption b{font:12px/1.4 ui-monospace,"SFMono-Regular",Menlo,monospace}
+.status{color:var(--dim)}
+.status:before{content:"";width:7px;height:7px;background:var(--cool);border-radius:50%}
+.lead{margin:25px 0 21px;gap:20px;flex-wrap:wrap}
+h1{font-size:clamp(26px,2.5vw,38px);line-height:1.15;letter-spacing:-1.1px;font-weight:580}
+.label{color:var(--dim);letter-spacing:.45px}
+.meta{margin-top:7px;display:flex;flex-wrap:wrap;align-items:center;gap:7px 15px;font-size:13px;color:var(--dim)}
+.tag{letter-spacing:.5px;color:var(--cool)}
+.options{flex-wrap:wrap;gap:10px 16px}
+.control{font-size:13px;color:var(--dim);gap:8px}
+select{color:var(--paper);font-weight:560;padding-right:7px;max-width:100%}
+.rail{display:grid;grid-template-columns:repeat(3,minmax(125px,1fr)) auto;gap:12px;padding:13px 0 14px;border:solid var(--line);border-width:1px 0}
+.axis{display:grid;grid-template-columns:34px 1fr 34px;align-items:center;gap:9px}
+.axis button{font-weight:650;padding:7px 4px}
+.axis button[aria-pressed=true],button[aria-pressed=true]{background:var(--paper);color:var(--dark);border-color:var(--paper)}
+.axis output{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+.axis.active output{color:var(--paper)}
+input[type=range]{margin:0;width:100%;min-width:0}
+.rail #reset{font-family:inherit;padding:6px 12px}
+.settings{flex-wrap:wrap;margin:14px 0 15px;gap:13px}
+.toggle{display:inline-flex;align-items:center;cursor:pointer;color:var(--dim);font-size:13px}
+.key{display:inline-block;height:0;width:17px;border-bottom:2px solid currentColor;margin-right:6px;vertical-align:middle}
+.key.source{border-bottom-style:dashed;color:var(--base)}
+#sample{font-size:12px;color:var(--dim);min-height:1.4em}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+article{background:var(--panel);border:1px solid var(--line);border-radius:11px;min-width:0;overflow:hidden;--accent:var(--warm)}
+article#on{--accent:var(--cool)}
+.top{padding:16px 19px;gap:8px}
+h2{font-size:19px;letter-spacing:-.34px;font-weight:550}
+.top .mono,.copy{color:var(--accent)}
+.scans{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:1px;background:#354043;border:solid var(--line);border-width:1px 0}
+figure{background:#090d0f;min-width:0;display:flex;flex-direction:column}
+figcaption{padding:10px 13px;color:var(--dim);font-size:13px;gap:5px;background:#12171a;flex-wrap:wrap;line-height:1.3}
+figcaption b{color:var(--paper);font-weight:450}
+.canvas{flex:1;display:flex;align-items:center;justify-content:center;width:100%;min-width:0;overflow:hidden;position:relative}
+canvas{width:100%;aspect-ratio:1;display:block;height:auto}
+.ct{cursor:crosshair}
+.rule{display:flex;align-items:center;gap:9px;margin:10px 13px;color:#bcc5c6;font-size:11px;flex-wrap:wrap}
+.rule span{display:inline-block;width:25%;height:5px;border:1px solid var(--dim);border-top:none}
+.flat-note{color:var(--dim);font-size:11px;line-height:1.3;margin:10px 12px}
+dl{display:grid;grid-template-columns:1.15fr 1fr 1fr;gap:8px;padding:14px 19px 17px}
+dt{font-family:inherit;color:var(--dim);font-size:12px;margin-bottom:3px}
+dd{font-size:clamp(19px,1.6vw,25px);font-weight:520;line-height:1.23;font-variant-numeric:tabular-nums;letter-spacing:-.25px}
+dl>div:first-child dd{color:var(--accent)}
+.small{display:block;font-size:11px;color:var(--dim);margin-top:4px}
+.explain{margin-top:16px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;font-size:13px;color:#bbc4c2}
+.explain strong,details strong{font-weight:560;color:var(--paper)}
+details{margin-top:20px;font-size:13px;color:var(--dim);border:solid var(--line);border-width:1px 0}
+summary{list-style:none;padding:14px 0;cursor:pointer;font-weight:540;color:var(--paper)}
+summary::-webkit-details-marker{display:none}summary:after{content:"+";font-size:19px;font-weight:300}details[open] summary:after{content:"−"}
+details p{max-width:94ch;margin:0 0 13px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.5 ui-monospace,Menlo,monospace;background:#0a0e10;color:var(--dim);padding:13px;border-radius:6px}
+#wait{color:var(--warm);padding:20px 0} [hidden]{display:none!important}
+@media(max-width:1150px){.scans{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}.cards{gap:12px}.top,dl{padding:13px 14px}.axis{gap:5px}.top .mono{font-size:11px}figcaption{font-size:12px;padding:9px}.settings .options{gap:9px}.lead{margin:18px 0}.explain{gap:16px}}
+@media(max-width:940px){.cards{gap:10px}.scans{display:flex;flex-direction:column}.canvas{flex:auto}.flat{width:80%;max-width:290px}.flat-note{margin-top:0}.top{flex-wrap:wrap}.rail{grid-template-columns:1fr 1fr 1fr;gap:20px 9px}.rail #reset{grid-column:1/-1;justify-self:start}.controls{flex-wrap:wrap}.axis{grid-template-columns:28px minmax(32px,1fr) 26px}.top .mono{font-size:12px}.top h2{font-size:17px}.rule{margin-bottom:11px}dt{min-height:32px}}
+@media(max-width:680px){.cards,.explain{grid-template-columns:1fr;gap:15px}.scans{display:grid;grid-template-columns:minmax(0,1.26fr) minmax(0,1fr)}.flat{width:100%}.canvas{flex:1}.rail{grid-template-columns:1fr auto;gap:9px}.axis{grid-column:1/-1;grid-template-columns:32px 1fr 35px;gap:10px}.rail #reset{grid-column:1/-1;justify-self:end;margin-top:3px}.brand span{display:none}header{min-height:53px}.lead{gap:13px}.control{flex-wrap:wrap;gap:5px}.options{gap:8px 14px}.status{font-size:11px}.top{padding:12px}.settings{margin-top:12px;gap:9px}.settings .options{gap:10px 14px}.label,.meta,.tag{font-size:11px}.meta{gap:4px 11px}.small{font-size:10px}.top .mono{font-size:10px}.rule span{width:25%}.flat-note,.rule{font-size:10px;margin:7px}dl{padding:13px 11px}#sample{font-size:11px}details{margin-top:13px}.axis input{height:23px}}
+@media(max-width:370px){.scans{display:flex}dl{grid-template-columns:1fr 1fr}.control{display:flex}.top .mono{font-size:11px}dt{min-height:auto}}
+.rule{margin-inline:0}.rule span{margin-left:10px;flex:0 0 25%}
+.key.source{border-bottom-style:solid;color:var(--base)}
+</style></head>
+<body>
+<main>
+<header>
+ <div class="brand"><svg viewBox="0 0 40 36" width="39" height="36" fill="none" stroke-width="2" aria-hidden="true"><path stroke="#6ae9d0" d="M2 12 20 4l18 7-18 8Z"/><path stroke="#eceee7" d="m2 18 18 7 18-8M2 24l18 7 18-8"/></svg>VC3D <span>Copy Neighbor</span></div>
+ <span class="status">Private · Offline</span>
+</header>
+<div class="row lead">
+ <div><h1>Follow the next sheet</h1>
+ <div class="meta"><span>Scroll 1 · PHerc. Paris. 4</span><span id="block" class="mono"></span><span id="cohort" class="tag"></span></div></div>
+ <div class="options">
+ <label class="control">Source grid<select id="pitch"><option value="4">4 voxels</option><option value="20">20 voxels</option></select></label>
+ <label class="control">Direction<select id="sign"><option value="out">Out</option><option value="in">In</option></select></label>
+ <label class="control">Section<select id="layer"><option value="intensity">Raw CT</option><option value="semantic">Semantic mask</option><option value="instance">Reference IDs</option></select></label>
+ </div>
+</div>
+<div id="wait" role="status">Opening the local CT and saved meshes…</div>
+<div id="ready" hidden>
+<div class="rail" aria-label="Linked cross-section positions">
+ <div class="axis"><button data-i="0" aria-label="Show YZ section">X</button><input id="x" type="range" min="0" max="255" aria-label="X slice"><output for="x"></output></div>
+ <div class="axis"><button data-i="1" aria-label="Show XZ section">Y</button><input id="y" type="range" min="0" max="255" aria-label="Y slice"><output for="y"></output></div>
+ <div class="axis"><button data-i="2" aria-label="Show XY section">Z</button><input id="z" type="range" min="0" max="255" aria-label="Z slice"><output for="z"></output></div>
+ <button id="reset">Center on source</button>
+</div>
+<div class="row settings">
+ <div class="options">
+ <label class="toggle"><input id="src" type="checkbox" checked><i class="key source"></i>Source line</label>
+ <label class="toggle"><input id="dst" type="checkbox" checked>Output lines</label>
+ <label class="toggle"><input id="window" type="checkbox">Stronger CT contrast</label>
+ </div>
+ <output aria-live="off" id="sample">Point at either section to read a voxel</output>
+</div>
+<div class="cards" id="cards"></div>
+<div class="explain">
+ <p><strong>Compare the same section.</strong> Drag a slider to move through the raw scan. Choose X, Y or Z to change the cutting plane. Click a point to set the other two sliders. Check how each output line follows the fibers and where it leaves a gap or crosses a sheet.</p>
+ <p><strong>One direction in one crop.</strong> The percentages below each image cover the eligible part of this source mesh. The semantic mask helped people harmonize the reference labels. Agreement with those labels alone cannot establish which sheet the copy follows.</p>
+</div>
+<details><summary>How to read the images and measurements</summary>
+<p>Each pair shows a 256-voxel slice through the same cube. The lavender line traces the source. The orange and green lines trace the copies. Each line comes from the intersection of mesh triangles with the selected plane. It can disappear where the surface ends, has a hole or leaves the section.</p>
+<p>The other image shows <strong>flattened CT at one depth</strong>. Each displayed value comes from a trilinear sample at a position on the saved output mesh. No layers are combined. The two grids may differ in size and spacing. A single flattened view cannot rule out a jump. Black space around each texture is padding. The same CT window applies to both images. Stronger contrast clips the darkest and brightest 1% of the cube.</p>
+<p><strong>Correct area</strong> counts the share of eligible source area where all four probes in a grid cell cross the intended sheet once, in the right orientation, within the grading tolerance. <strong>Wrong sheet</strong> includes probes that return to the source, hit a different sheet or reach the intended sheet outside its first run. <strong>No crossing</strong> counts probes that miss the mesh. The last two figures use probes. These three percentages have different denominators and do not sum to 100%.</p>
+<p>Changing the slice has no effect on the scores. They cover the whole eligible region in this direction. The surface mask is the only volume supplied during copying. The CT and the harmonized IDs are for review. Colors in the reference view distinguish local IDs. A black region has no assigned ID.</p>
+<p id="origin" class="mono"></p>
+<pre id="digests"></pre></details>
+</div>
+</main>
+<script type="application/json" id="data">@@EVIDENCE@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),raw=JSON.parse($('data').textContent);
+const {info,meshes,channels}=raw, root=$('cards'), arms=['release','on'], names=['Released copy','First-span copy'];
+const ink=['#ffbc65','#6ae9d0'], sliders=['x','y','z'].map($), axes=['X','Y','Z'], cross=[[1,2],[0,2],[0,1]],vol={};
+let axis=2,loc=[127,127,127],textureMax=1;
+const pitch=()=>$('pitch').value,key=()=>pitch()+'-'+$('sign').value;
+const output=a=>meshes[key()+'-'+a],source=()=>meshes[pitch()+'-source'];
+$('block').textContent=info.block;$('cohort').textContent=info.sample+' crop';
+$('origin').textContent='Scroll 1 / '+info.block+' · VC3D '+info.revision.slice(0,12)+' · Local XYZ coordinates';
+$('digests').textContent='SHA-256 of the compressed public objects\n'+Object.entries(info.hashes).map(([a,t])=>a+'    '+t.object).join('\n');
+for(let j=0;j<2;j++) {
+ const a=arms[j],el=document.createElement('article');el.id=a;
+ el.innerHTML='<div class="row top"><h2>'+names[j]+'</h2><span class="mono copy"><i class="key"></i>Output line</span></div>'+
+ '<div class="scans"><figure><figcaption><span class="type"></span><b class="plane"></b></figcaption><div class="canvas"><canvas class="ct" aria-label="'+names[j]+' cross-section" width="768" height="768"></canvas></div><div class="rule"><span></span>64 voxels</div></figure>'+
+ '<figure><figcaption>Flattened CT <b>1 depth</b></figcaption><div class="canvas"><canvas class="flat" aria-label="'+names[j]+' single-depth CT" width="630" height="630"></canvas></div><p class="flat-note"></p></figure></div>'+
+ '<dl><div><dt>Correct area</dt><dd class="area"></dd><span class="small cases"></span></div><div><dt>Wrong sheet</dt><dd class="wrong"></dd><span class="small wrongN"></span></div><div><dt>No crossing</dt><dd class="miss"></dd><span class="small missing"></span></div></dl>';
+ root.append(el);
+}
+function paint(g,mesh,stroke,isSource){
+ if(!mesh || !mesh.xyz)return 0;
+ const [u,v]=cross[axis],slice=loc[axis],p=mesh.xyz,w=mesh.cols,h=mesh.rows;
+ let n=0; g.beginPath();
+ function segment(a,b,c){
+  if(!a||!b||!c)return;
+  if((a[axis]<slice)===(b[axis]<slice)&&(a[axis]<slice)===(c[axis]<slice))return;
+  const pts=[];
+  for(const [i,j]of [[a,b],[b,c],[c,a]]){
+   if((i[axis]<slice)===(j[axis]<slice))continue;
+   const k=(slice-i[axis])/(j[axis]-i[axis]);
+   pts.push([i[u]+k*(j[u]-i[u])+.5,i[v]+k*(j[v]-i[v])+.5]);
+  }
+  if(pts.length===2){g.moveTo(...pts[0]);g.lineTo(...pts[1]);n++}
+ }
+ for(let y=0;y<h-1;y++)for(let x=0;x<w-1;x++){
+  const a=y*w+x;
+  segment(p[a],p[a+1],p[a+w]);segment(p[a+w+1],p[a+w],p[a+1]);
+ }
+ g.lineJoin='round';g.lineCap='round';g.strokeStyle='#0b0f10dd';g.lineWidth=isSource?1.85:2.05;g.stroke();
+ g.strokeStyle=stroke;g.lineWidth=isSource?0.97:1.17;g.stroke();
+ return n;
+}
+function gray(x){const [a,b]=$('window').checked?info.trim:[0,255];return Math.round(Math.min(255,Math.max(0,(x-a)*255/Math.max(1,b-a))))}
+const ix=xyz=>xyz[0]+256*(xyz[1]+256*xyz[2]);
+const modes={intensity:'CT cross-section',semantic:'Semantic mask',instance:'Reference IDs'};
+function native(){
+ const layer=$('layer').value,arr=vol[layer],m=document.createElement('canvas');m.width=m.height=256;
+ const g=m.getContext('2d'),pixels=g.createImageData(256,256),a=pixels.data,[u,v]=cross[axis],t=loc.slice();
+ for(let j=0;j<256;j++)for(let i=0;i<256;i++){
+  t[u]=i;t[v]=j;const s=arr[ix(t)],k=(j*256+i)*4;
+  if(layer==='instance'&&s){
+   const hue=(s*.61803398875%1)*Math.PI*2;
+   a[k]=137+90*Math.cos(hue);a[k+1]=137+90*Math.cos(hue+2.0944);a[k+2]=137+90*Math.cos(hue-2.0944);
+  }else a[k]=a[k+1]=a[k+2]=layer==='intensity'?gray(s):(s?225:0);
+  a[k+3]=255;
+ }
+ g.putImageData(pixels,0,0);return m;
+}
+function sections(){
+ document.querySelectorAll('.axis').forEach((el,i)=>{
+  el.classList.toggle('active',i===axis);
+  el.querySelector('button').setAttribute('aria-pressed',String(i===axis));sliders[i].value=loc[i];el.querySelector('output').value=loc[i]
+ });
+ const m=native();
+ for(const [j,a]of arms.entries()){
+  const c=$(a).querySelector('.ct'),g=c.getContext('2d');g.setTransform(3,0,0,3,0,0);g.imageSmoothingEnabled=false;g.drawImage(m,0,0);
+  const s=$('src').checked?paint(g,source(),'#b9c4ff',true):0;
+  const b=$('dst').checked?paint(g,output(a),ink[j],false):0;
+  c.dataset.marks=s+','+b;
+  $(a).querySelector('.type').textContent=modes[$('layer').value];
+  $(a).querySelector('.plane').textContent=cross[axis].map(i=>axes[i]).join('')+' · '+axes[axis]+' '+loc[axis];
+ }
+ $('sample').textContent='Point at either section to read a voxel';
+}
+function texture(c,p){
+ const g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);
+ if(!p||!p.w||!p.sampled)return;
+ const tile=document.createElement('canvas');tile.width=p.w;tile.height=p.h;
+ const gc=tile.getContext('2d'),img=gc.createImageData(p.w,p.h);
+ for(let i=0;i<p.texture.length;i++){
+  const a=p.texture[i],k=4*i;if(a<0)continue;
+  img.data[k]=img.data[k+1]=img.data[k+2]=gray(a);img.data[k+3]=255;
+ }
+ gc.putImageData(img,0,0);
+ const zoom=c.width/textureMax;
+ g.imageSmoothingEnabled=false;g.drawImage(tile,(c.width-p.w*zoom)/2,(c.height-p.h*zoom)/2,p.w*zoom,p.h*zoom);
+}
+function full(){
+ sections();textureMax=Math.max(1,...arms.map(a=>Math.max(output(a)?.w||0,output(a)?.h||0)));
+ for(const a of arms){
+  const find=s=>$(a).querySelector('.'+s),t=output(a),s=info.scores[key()][a];
+  texture(find('flat'),t);find('flat-note').textContent=t?.sampled?t.w+' × '+t.h+' sample grid':'No surface to display';
+  find('area').textContent=s.area===null?'—':s.area.toFixed(1)+'%';
+  find('cases').textContent=s.correct+' of '+s.panels+' cells';
+  find('wrong').textContent=s.eligible?(100*s.wrong/s.eligible).toFixed(1)+'%':'—';
+  find('wrongN').textContent=s.wrong+' of '+s.eligible+' probes';
+  find('miss').textContent=s.eligible?(100*s.missing/s.eligible).toFixed(1)+'%':'—';
+  find('missing').textContent=s.missing+' of '+s.eligible+' probes';
+ }
+}
+function reset(){const c=info.centers[pitch()];loc=c.slice.slice();axis=c.axis;full()}
+async function decode(encoded,type){
+ const binary=atob(encoded),body=new Uint8Array(binary.length);
+ for(let k=0;k<binary.length;k++)body[k]=binary.charCodeAt(k);
+ const b=await new Response(new Blob([body]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+ const data=new type(b);if(data.length!==256**3)throw Error('Cube size mismatch');return data;
+}
+async function start(){
+ for(const name of ['intensity','semantic','instance'])vol[name]=await decode(channels[name],name==='instance'?Uint16Array:Uint8Array);
+ for(const s of ['src','dst','layer'])$(s).onchange=sections;
+ $('window').onchange=full;$('reset').onclick=reset;$('pitch').onchange=reset;$('sign').onchange=full;
+ sliders.forEach((el,k)=>el.oninput=()=>{loc[k]=+el.value;axis=k;sections()});
+ document.querySelectorAll('[data-i]').forEach(el=>el.onclick=()=>{axis=+el.dataset.i;sections()});
+ document.querySelectorAll('.ct').forEach(el=>{
+  function pick(e){
+   const r=el.getBoundingClientRect(),t=loc.slice(),[u,v]=cross[axis];
+   t[u]=Math.min(255,Math.max(0,Math.floor(256*(e.clientX-r.left)/r.width)));
+   t[v]=Math.min(255,Math.max(0,Math.floor(256*(e.clientY-r.top)/r.height)));
+   return t;
+  }
+  el.onpointermove=e=>{const t=pick(e),k=ix(t);$('sample').textContent='XYZ '+t.join(' ')+' · CT '+vol.intensity[k]+' · Mask '+vol.semantic[k]+' · ID '+vol.instance[k]};
+  el.onpointerleave=()=>{$('sample').textContent='Point at either section to read a voxel'};
+  el.onclick=e=>{loc=pick(e);sections();el.onpointermove(e)};
+ });
+ reset();$('wait').hidden=true;$('ready').hidden=false;
+}
+start().catch(e=>{$('wait').textContent='The local data could not be read. Open this file in a current browser. '+e.message});
+</script></body></html>

@@ -1,0 +1,14 @@
+{
+  "mode": "gen_neighbor",
+  "neighbor_dir": "out",
+  "neighbor_first_span": true,
+  "neighbor_fill": true,
+  "neighbor_auto_scale": true,
+  "neighbor_max_distance": 200,
+  "neighbor_min_clearance": 4,
+  "neighbor_interp_window": 5,
+  "neighbor_spike_window": 2,
+  "generations": 2,
+  "thread_limit": 1,
+  "cache_size": 64000000
+}
